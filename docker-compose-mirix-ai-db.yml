@@ -1,0 +1,69 @@
+# ============================================================================
+# Mirix Database Services - For Cloud Server Deployment
+# ============================================================================
+# This file sets up ONLY the database infrastructure on a remote server:
+#   - PostgreSQL with pgvector extension
+#   - Redis Stack for caching
+#
+# The backend (mirix_api) and frontend (dashboard) should run locally,
+# connecting to these remote services.
+#
+# Usage:
+#   docker-compose -f docker-compose-mirix-ai-db.yml up -d       # Start services
+#   docker-compose -f docker-compose-mirix-ai-db.yml down         # Stop services
+#   docker-compose -f docker-compose-mirix-ai-db.yml down -v      # Stop and remove volumes
+#   docker-compose -f docker-compose-mirix-ai-db.yml logs -f      # View logs
+#
+# IMPORTANT:
+#   1. Change default passwords before deploying!
+#   2. Ensure firewall allows ports 5432 (PG) and 6379 (Redis)
+#   3. Upload this file + init.sql to your cloud server
+# ============================================================================
+
+services:
+  # ==========================================================================
+  # PostgreSQL with pgvector
+  # ==========================================================================
+  mirix_db:
+    image: ankane/pgvector:v0.5.1
+    container_name: mirix_pgvector
+    restart: unless-stopped
+    environment:
+      - POSTGRES_USER=${MIRIX_PG_USER:-mirix}
+      - POSTGRES_PASSWORD=${MIRIX_PG_PASSWORD:-mirix}
+      - POSTGRES_DB=${MIRIX_PG_DB:-mirix}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./init.sql:/docker-entrypoint-initdb.d/init.sql
+    ports:
+      - "0.0.0.0:5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${MIRIX_PG_USER:-mirix} -d ${MIRIX_PG_DB:-mirix}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  # ==========================================================================
+  # Redis Stack (port 16380 to avoid conflict with existing redis:7.0.12 on 16379)
+  # ==========================================================================
+  redis:
+    image: redis/redis-stack-server:latest
+    container_name: mirix_redis
+    restart: unless-stopped
+    ports:
+      - "0.0.0.0:16380:6379"
+    volumes:
+      - redis-data:/data
+    environment:
+      - REDIS_ARGS=--appendonly yes --maxmemory 512mb --maxmemory-policy allkeys-lru
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+
+volumes:
+  pgdata:
+  redis-data:
