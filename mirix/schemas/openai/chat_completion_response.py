@@ -56,19 +56,19 @@ class Choice(BaseModel):
 class PromptTokensDetails(BaseModel):
     """Details about prompt token usage, including cached tokens."""
 
-    cached_tokens: int = 0
-    audio_tokens: int = 0
-    text_tokens: int = 0
-    image_tokens: int = 0
+    cached_tokens: Optional[int] = 0
+    audio_tokens: Optional[int] = 0
+    text_tokens: Optional[int] = 0
+    image_tokens: Optional[int] = 0
 
 
 class CompletionTokensDetails(BaseModel):
     """Details about completion token usage."""
 
-    reasoning_tokens: int = 0
-    audio_tokens: int = 0
-    accepted_prediction_tokens: int = 0
-    rejected_prediction_tokens: int = 0
+    reasoning_tokens: Optional[int] = 0
+    audio_tokens: Optional[int] = 0
+    accepted_prediction_tokens: Optional[int] = 0
+    rejected_prediction_tokens: Optional[int] = 0
 
 
 class UsageStatistics(BaseModel):

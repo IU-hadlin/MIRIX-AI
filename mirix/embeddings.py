@@ -132,6 +132,46 @@ class OpenAIEmbeddingWithCustomAuth:
         return response.data[0].embedding
 
 
+class SimpleOpenAIEmbedding:
+    """Simple OpenAI-compatible embedding client using OpenAI SDK directly.
+
+    Bypasses llama_index validation for custom/non-official models like Qwen.
+    """
+
+    def __init__(self, model: str, api_key: str, base_url: str):
+        """
+        Initialize simple OpenAI embedding client.
+
+        Args:
+            model: Model name (can be any OpenAI-compatible model)
+            api_key: API key
+            base_url: Base URL for the API endpoint
+        """
+        from openai import OpenAI
+
+        self.model = model
+        self.client = OpenAI(
+            api_key=api_key,
+            base_url=base_url,
+        )
+
+    def get_text_embedding(self, text: str) -> List[float]:
+        """
+        Get embedding for text.
+
+        Args:
+            text: Text to embed
+
+        Returns:
+            List of floats representing the embedding vector
+        """
+        response = self.client.embeddings.create(
+            model=self.model,
+            input=text,
+        )
+        return response.data[0].embedding
+
+
 class EmbeddingEndpoint:
     """Implementation for OpenAI compatible endpoint"""
 
@@ -290,11 +330,32 @@ def embedding_model(config: EmbeddingConfig, user_id: Optional[uuid.UUID] = None
                 config=config, auth_provider=config.auth_provider
             )
 
+        # 检查是否是非 OpenAI 官方模型（如千问）
+        # llama_index 对模型名称有严格验证，对于非官方模型直接使用 OpenAI SDK
+        openai_official_models = [
+            "text-embedding-ada-002",
+            "text-embedding-3-small",
+            "text-embedding-3-large",
+        ]
+
+        if config.embedding_model not in openai_official_models:
+            logger.info(
+                f"Using custom OpenAI-compatible embedding model: {config.embedding_model} "
+                f"(bypassing llama_index validation)"
+            )
+            # 使用简单的 OpenAI SDK 包装类
+            return SimpleOpenAIEmbedding(
+                model=config.embedding_model,
+                api_key=api_key,
+                base_url=config.embedding_endpoint,
+            )
+
         # Otherwise use llama_index (backwards compatible)
         from llama_index.embeddings.openai import OpenAIEmbedding
 
         additional_kwargs = {"user_id": user_id} if user_id else {}
         model = OpenAIEmbedding(
+            model=config.embedding_model,  # 使用配置的模型名称
             api_base=config.embedding_endpoint,
             api_key=api_key,
             additional_kwargs=additional_kwargs,
